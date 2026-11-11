@@ -4,6 +4,9 @@
 #
 # Les distributions dérivées sont reconnues par leur famille (ID et ID_LIKE
 # de /etc/os-release), à défaut par le gestionnaire de paquets présent.
+# Les gestionnaires de paquets sont lancés avec </dev/null : dans « curl | sh »,
+# l'entrée standard EST le script, et une commande qui la lirait en avalerait
+# la suite.
 # Options :
 #   --detect                        affiche la famille détectée, sans rien installer
 #   SBMUSIC_FAMILY=apt|dnf|pacman   force la famille (distribution exotique)
@@ -138,28 +141,28 @@ case "$family" in
   apt)
     say "Configuration du dépôt APT SB'Music"
     # Un dépôt tiers cassé ne doit pas empêcher l'installation.
-    $RUN env DEBIAN_FRONTEND=noninteractive apt-get update || \
+    $RUN env DEBIAN_FRONTEND=noninteractive apt-get update </dev/null || \
       warn "apt-get update a signalé des erreurs (un autre dépôt ?), on continue"
-    $RUN env DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl gnupg
+    $RUN env DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl gnupg </dev/null
     download_key
     verify_key
     gpg --batch --dearmor < "$tmp_dir/key.asc" > "$tmp_dir/key.gpg"
     $RUN install -Dm0644 "$tmp_dir/key.gpg" /usr/share/keyrings/sbmusic-archive-keyring.gpg
     printf '%s\n' "deb [arch=amd64 signed-by=/usr/share/keyrings/sbmusic-archive-keyring.gpg] $REPOSITORY_URL/deb stable main" > "$tmp_dir/sbmusic.list"
     $RUN install -Dm0644 "$tmp_dir/sbmusic.list" /etc/apt/sources.list.d/sbmusic.list
-    $RUN env DEBIAN_FRONTEND=noninteractive apt-get update || \
+    $RUN env DEBIAN_FRONTEND=noninteractive apt-get update </dev/null || \
       warn "apt-get update a signalé des erreurs (un autre dépôt ?), on continue"
     # WebKitGTK 4.1 : Debian 12, Ubuntu 22.04 et leurs dérivées, ou plus récent.
     if ! apt-cache show libwebkit2gtk-4.1-0 >/dev/null 2>&1; then
       fail "WebKitGTK 4.1 est introuvable sur $os_name : il faut une base Debian 12 ou Ubuntu 22.04 au minimum."
     fi
-    $RUN env DEBIAN_FRONTEND=noninteractive apt-get install -y sb-music-desktop
+    $RUN env DEBIAN_FRONTEND=noninteractive apt-get install -y sb-music-desktop </dev/null
     ;;
   dnf)
     say "Configuration du dépôt DNF SB'Music"
     has dnf || fail "dnf est requis"
     download_key
-    has gpg || $RUN dnf install -y gnupg2
+    has gpg || $RUN dnf install -y gnupg2 </dev/null
     verify_key
     $RUN rpm --import "$tmp_dir/key.asc"
     cat > "$tmp_dir/sbmusic.repo" <<EOF
@@ -172,12 +175,12 @@ repo_gpgcheck=1
 gpgkey=$KEY_URL
 EOF
     $RUN install -Dm0644 "$tmp_dir/sbmusic.repo" /etc/yum.repos.d/sbmusic.repo
-    $RUN dnf install -y sb-music-desktop
+    $RUN dnf install -y sb-music-desktop </dev/null
     ;;
   pacman)
     say "Configuration du dépôt pacman SB'Music"
     download_key
-    has gpg || $RUN pacman -S --needed --noconfirm gnupg
+    has gpg || $RUN pacman -S --needed --noconfirm gnupg </dev/null
     verify_key
     # Sans effet sur un trousseau prêt ; nécessaire sur certaines dérivées
     # minimales où il n'a jamais été initialisé.
@@ -194,8 +197,29 @@ EOF
       $RUN sh -c 'cat "$1" >> /etc/pacman.conf' sh "$tmp_dir/pacman.conf"
     fi
     # Mise à jour complète : pacman ne gère pas les mises à jour partielles.
-    $RUN pacman -Syu --needed --noconfirm sb-music-desktop
+    $RUN pacman -Syu --needed --noconfirm sb-music-desktop </dev/null
     ;;
 esac
+
+# ---- Vérification ------------------------------------------------------------
+
+# Le gestionnaire a pu rendre la main sans rien installer (dépôt injoignable,
+# installation interrompue) : on ne l'annonce installé qu'après l'avoir vu.
+has sb_music || [ -x /usr/bin/sb_music ] || \
+  fail "le paquet sb-music-desktop n'a pas été installé : relisez les messages du gestionnaire de paquets ci-dessus."
+[ -f /usr/share/applications/com.sbmusic.SBMusic.desktop ] || \
+  warn "le fichier du menu d'applications est absent (/usr/share/applications/com.sbmusic.SBMusic.desktop)"
+
+# Le menu de KDE Plasma garde un cache par utilisateur : on le reconstruit pour
+# que SB'Music y apparaisse sans attendre la prochaine session. Sans effet
+# ailleurs ; jamais en root, le cache appartient à l'utilisateur.
+if [ "$(id -u)" -ne 0 ]; then
+  for rebuild in kbuildsycoca6 kbuildsycoca5; do
+    if has "$rebuild"; then
+      "$rebuild" >/dev/null 2>&1 || true
+      break
+    fi
+  done
+fi
 
 say "SB'Music est installé. Lancez-le depuis votre menu d'applications ou avec sb_music."
