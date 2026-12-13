@@ -1,18 +1,18 @@
 Package: sb-music-desktop
 Architecture: amd64
-Version: 2.8.1
+Version: 2.8.2
 Priority: optional
 Section: sound
 Maintainer: SBlow <owner@sblow.fr>
 Installed-Size: 784
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libglib2.0-0, libjansson4, libayatana-appindicator3-1, curl, libpulse0, hicolor-icon-theme, desktop-file-utils, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav
 Recommends: pipewire-pulse | pulseaudio | gstreamer1.0-pipewire, xdg-utils
-Filename: pool/main/s/sb-music-desktop/sb-music-desktop_2.8.1_amd64.deb
-Size: 306440
-MD5sum: 78e0a539eed742d8da251e9b48d611c1
-SHA1: 4e8ad29b4b44bff77dae37e4a57c0c26e7bf5471
-SHA256: eec1eca60cf22aab57d96f70c724341efd1fec08305ceb3cf119061277608a9d
-SHA512: 98efc3216e78e2d5a30f942f138e7530144c3c53ac3c5459654cbfb5779d9205b245d9f3e6dc0e4d6be3a1149c5f2f1d1cbba54b0fd41a8e9a5e29feb131eea1
+Filename: pool/main/s/sb-music-desktop/sb-music-desktop_2.8.2_amd64.deb
+Size: 306378
+MD5sum: 716e5713ad506e1b6436aaf7db2d0ad3
+SHA1: 262ebe1d3e44f622d93bf056fe1fac1d733d3ff3
+SHA256: 535dfa8a86e77c63824e88ac11c9c67d76512ac45ca7c52852a3053de24d33d9
+SHA512: 476d20a05a53eb0af7898e502117002545186037abb77832704fd45e4bfff162d084e1d1cf3c894acf9907932948decb44850b248e32669a3f3f8623a159b1c1
 Homepage: https://sb-music.com
 Description: Client desktop natif pour SB'Music
  Client WebKitGTK avec Discord Rich Presence, liens sb-music et intégration au bureau Linux.
