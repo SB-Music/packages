@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Sun, 13 Dec 2026 14:01:54 +0000
+Date: Sun, 13 Dec 2026 14:27:53 +0000
 Description: Dépôt officiel SB'Music
 Label: SB'Music
 Origin: SB'Music
 Suite: stable
 MD5Sum:
- c17a9ffdc876bcc9255e8cc0748237a4              179 Release
- b0d809619bb5522ec32affcf45e94c34             1009 main/binary-amd64/Packages
- efb1ba116042a21c24dba08c3d63a446              661 main/binary-amd64/Packages.gz
+ 22c8a89be7a9cf9d42eda9359daa13da              179 Release
+ f935d0f9b0cf73b8ff8b549b2fbe3554             1009 main/binary-amd64/Packages
+ b3dadcaa3695b9d67c1067c460c3d77b              659 main/binary-amd64/Packages.gz
 SHA1:
- a0996f68263032aca3c443f590e785616bf6d481              179 Release
- 44872f7362083ccd22264ae358267b91bfbec820             1009 main/binary-amd64/Packages
- 7b8a5cc7d5ebd7ab5e25d2c2b9e59588e630ebda              661 main/binary-amd64/Packages.gz
+ 1b897f285eba82123f5ec7a694e6d128dba54d99              179 Release
+ d1ebe54e0c407881ea9898c8203d23c7926b55ac             1009 main/binary-amd64/Packages
+ 49937c77d8d8679ebcca6b34dedf2ed50d9e0cc1              659 main/binary-amd64/Packages.gz
 SHA256:
- 45c282c8ff90dc2b1212f2c3c7e57c8087442e0214257c5b4353cad22b403ec0              179 Release
- 94ff20f7c77555f5c08b46f744fd7f22e2cc7635277da62ef48a619a0ceeb1dc             1009 main/binary-amd64/Packages
- 414e7b860546ee7763ce0def56e9fea83ae08ff6a92a251bfc088f034c346f30              661 main/binary-amd64/Packages.gz
+ 4ea39be872a8e3a48422aceb4a221018678aa15031d57815a6c0c9594181cc40              179 Release
+ 386e1aee9df9be5216fdbdf3f27527fcd7681cf8330d20cd2927203df0e1ccaa             1009 main/binary-amd64/Packages
+ 58bfbfc7847199bacc3dd464bc0ac4667f08b24d7e63ea475a27ecb93c673626              659 main/binary-amd64/Packages.gz
 SHA512:
- 1fe0ed2e36b4fed8b642b83eb456fb202535890c85be9ec78482e7c2874998f2931850cf32abd5f512ed88510bce97437f95f230806a068ad74cdbe1bbf79f10              179 Release
- 09c0c0cc0d160dca0d70e67d472f12c2788f46dfcbd7896e474935cc9012228e2b5f029b156dc996969b45931907dde529635e6e3183824af36cd3627cf4be24             1009 main/binary-amd64/Packages
- b2067521a57382a0136cfc51acb4138e5d5725666d80819a2887b631f44d574161be9d6af3a481e1a10342c3f148d1dd94107630f66cc06ecec27a882020374c              661 main/binary-amd64/Packages.gz
+ f2abdee296b2d2a5c9a4b370d5722589877eb58675bccab6b9d4fd8d9111cfec60ab5ff004be380ed68812d79fc11f268817363d3ac84f2d05cad97c8d21da91              179 Release
+ ef69185223931b8ee984f03910b40ec3416f7856456397e2777e4c0ce90079dc5b8a7ca71b7c0131fe823b3ac07dbe0b334608cb831f0f36fa91f2c01b890000             1009 main/binary-amd64/Packages
+ 28c3b0103c6a2c436cda155ef915a6bd4000903dcd88b240201890d6ddcb1dc363291fa3918d54c6c4631f8d2d841d7a7b05fa520229c95677f3f6bc3a24cc32              659 main/binary-amd64/Packages.gz
