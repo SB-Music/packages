@@ -10,17 +10,28 @@
 # Options :
 #   --detect                        affiche la famille détectée, sans rien installer
 #   SBMUSIC_FAMILY=apt|dnf|pacman   force la famille (distribution exotique)
+#   SBMUSIC_APP=desktop|lightning   choisit la version sans poser la question
 set -eu
 
 REPOSITORY_URL="${SBMUSIC_REPO_BASE:-https://sb-music.github.io/packages}"
 KEY_FINGERPRINT="E44ADA052DE08C1995D39F15A03603D044744D0F"
 KEY_URL="$REPOSITORY_URL/sbmusic-packages-key.asc"
+# Paquets de Lightning servis hors du dépôt signé, une ligne « SHA-256 chemin »
+# par format. Vide quand le dépôt signé les contient (voir publish-direct.sh).
+DIRECT_PACKAGES="dc2004226baf27f3d35c571100097634bb8d1ef849efd2e60febc0d3f8e9c168  lightning/sb-music-lightning-1.1.0-1-x86_64.pkg.tar.zst
+b69dea01ce7e0717449ce708cdd9ca1bfc26af3ab5dfde9de54e284247e5f547  lightning/sb-music-lightning-1.1.0-1.x86_64.rpm
+6f9561938183df40941f4fef6061632b0dc2cd50dc49ccf56c888932c2e78049  lightning/sb-music-lightning_1.1.0_amd64.deb"
 OS_RELEASE="${SBMUSIC_OS_RELEASE:-/etc/os-release}"
 
 say() { printf '%s\n' ":: $*"; }
 warn() { printf '%s\n' "Attention : $*" >&2; }
 fail() { printf '%s\n' "Erreur : $*" >&2; exit 1; }
 has() { command -v "$1" >/dev/null 2>&1; }
+
+case "${SBMUSIC_APP:-}" in
+  ''|desktop|lightning) ;;
+  *) fail "SBMUSIC_APP doit valoir desktop ou lightning" ;;
+esac
 
 # ---- Famille de la distribution ----------------------------------------
 
@@ -119,6 +130,34 @@ if [ -e /run/ostree-booted ]; then
   fail "système immuable (ostree) : l'installation directe n'est pas possible, passez par une boîte distrobox."
 fi
 
+# ---- Choix de la version ---------------------------------------------------
+
+# La réponse se lit sur le terminal : l'entrée standard est le script. Sans
+# terminal (installation automatisée), c'est SB'Music.
+app="${SBMUSIC_APP:-}"
+if [ -z "$app" ] && (: </dev/tty) 2>/dev/null; then
+  cat >/dev/tty <<'EOF'
+
+Quelle version installer ?
+  1) SB'Music            l'application complète
+  2) SB'Music Lightning  la version légère et rapide, en Rust
+
+EOF
+  while [ -z "$app" ]; do
+    printf 'Votre choix [1] : ' >/dev/tty
+    read -r answer </dev/tty || fail "installation annulée"
+    case "$answer" in
+      ''|1) app=desktop ;;
+      2) app=lightning ;;
+      *) echo "Répondez 1 ou 2." >/dev/tty ;;
+    esac
+  done
+fi
+case "$app" in
+  lightning) PACKAGE=sb-music-lightning BINARY=sb-music-lightning DESKTOP_ID=com.sbmusic.lightning TITLE="SB'Music Lightning" ;;
+  *) PACKAGE=sb-music-desktop BINARY=sb_music DESKTOP_ID=com.sbmusic.SBMusic TITLE="SB'Music" ;;
+esac
+
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT HUP INT TERM
 
@@ -131,6 +170,20 @@ verify_key() {
   actual_fingerprint="$(gpg --batch --show-keys --with-colons "$tmp_dir/key.asc" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')"
   [ "$actual_fingerprint" = "$KEY_FINGERPRINT" ] || \
     fail "empreinte de clé invalide : ${actual_fingerprint:-absente}"
+}
+
+# Télécharge le paquet servi hors du dépôt signé pour ce format, le vérifie et
+# écrit son chemin dans direct_file. Échoue sans bruit s'il n'y en a pas.
+download_direct() {
+  [ "$PACKAGE" = sb-music-lightning ] || return 1
+  direct="$(printf '%s\n' "$DIRECT_PACKAGES" | grep -F "$1")" || return 1
+  direct_file="$tmp_dir/${direct##*/}"
+  say "Téléchargement de ${direct##*/}"
+  curl -fsSL "$REPOSITORY_URL/${direct##* }" -o "$direct_file" || fail "impossible de télécharger ${direct##*/}"
+  [ "$(sha256sum "$direct_file" | cut -d' ' -f1)" = "${direct%% *}" ] || \
+    fail "le paquet téléchargé est abîmé ou modifié : rien n'a été installé"
+  # Lisible par l'utilisateur sans droits dont apt et pacman se servent.
+  chmod 0755 "$tmp_dir"
 }
 
 # ---- Installation ----------------------------------------------------------
@@ -153,10 +206,14 @@ case "$family" in
     $RUN env DEBIAN_FRONTEND=noninteractive apt-get update </dev/null || \
       warn "apt-get update a signalé des erreurs (un autre dépôt ?), on continue"
     # WebKitGTK 4.1 : Debian 12, Ubuntu 22.04 et leurs dérivées, ou plus récent.
-    if ! apt-cache show libwebkit2gtk-4.1-0 >/dev/null 2>&1; then
+    if [ "$PACKAGE" = sb-music-desktop ] && ! apt-cache show libwebkit2gtk-4.1-0 >/dev/null 2>&1; then
       fail "WebKitGTK 4.1 est introuvable sur $os_name : il faut une base Debian 12 ou Ubuntu 22.04 au minimum."
     fi
-    $RUN env DEBIAN_FRONTEND=noninteractive apt-get install -y sb-music-desktop </dev/null
+    if download_direct .deb; then
+      $RUN env DEBIAN_FRONTEND=noninteractive apt-get install -y "$direct_file" </dev/null
+    else
+      $RUN env DEBIAN_FRONTEND=noninteractive apt-get install -y "$PACKAGE" </dev/null
+    fi
     ;;
   dnf)
     say "Configuration du dépôt DNF SB'Music"
@@ -175,7 +232,11 @@ repo_gpgcheck=1
 gpgkey=$KEY_URL
 EOF
     $RUN install -Dm0644 "$tmp_dir/sbmusic.repo" /etc/yum.repos.d/sbmusic.repo
-    $RUN dnf install -y sb-music-desktop </dev/null
+    if download_direct .rpm; then
+      $RUN dnf install -y "$direct_file" </dev/null
+    else
+      $RUN dnf install -y "$PACKAGE" </dev/null
+    fi
     ;;
   pacman)
     say "Configuration du dépôt pacman SB'Music"
@@ -197,7 +258,12 @@ EOF
       $RUN sh -c 'cat "$1" >> /etc/pacman.conf' sh "$tmp_dir/pacman.conf"
     fi
     # Mise à jour complète : pacman ne gère pas les mises à jour partielles.
-    $RUN pacman -Syu --needed --noconfirm sb-music-desktop </dev/null
+    if download_direct .pkg.tar.zst; then
+      $RUN pacman -Syu --noconfirm </dev/null
+      $RUN pacman -U --needed --noconfirm "$direct_file" </dev/null
+    else
+      $RUN pacman -Syu --needed --noconfirm "$PACKAGE" </dev/null
+    fi
     ;;
 esac
 
@@ -205,10 +271,10 @@ esac
 
 # Le gestionnaire a pu rendre la main sans rien installer (dépôt injoignable,
 # installation interrompue) : on ne l'annonce installé qu'après l'avoir vu.
-has sb_music || [ -x /usr/bin/sb_music ] || \
-  fail "le paquet sb-music-desktop n'a pas été installé : relisez les messages du gestionnaire de paquets ci-dessus."
-[ -f /usr/share/applications/com.sbmusic.SBMusic.desktop ] || \
-  warn "le fichier du menu d'applications est absent (/usr/share/applications/com.sbmusic.SBMusic.desktop)"
+has "$BINARY" || [ -x "/usr/bin/$BINARY" ] || \
+  fail "le paquet $PACKAGE n'a pas été installé : relisez les messages du gestionnaire de paquets ci-dessus."
+[ -f "/usr/share/applications/$DESKTOP_ID.desktop" ] || \
+  warn "le fichier du menu d'applications est absent (/usr/share/applications/$DESKTOP_ID.desktop)"
 
 # Le menu de KDE Plasma garde un cache par utilisateur : on le reconstruit pour
 # que SB'Music y apparaisse sans attendre la prochaine session. Sans effet
@@ -222,4 +288,4 @@ if [ "$(id -u)" -ne 0 ]; then
   done
 fi
 
-say "SB'Music est installé. Lancez-le depuis votre menu d'applications ou avec sb_music."
+say "$TITLE est installé. Lancez-le depuis votre menu d'applications ou avec $BINARY."
